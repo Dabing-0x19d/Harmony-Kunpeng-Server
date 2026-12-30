@@ -1,0 +1,21 @@
+# Firmware images, binaries, and large artifacts (NEVER commit images)
+*.img
+*.zip
+*.tar
+*.tar.gz
+*.tar.xz
+*.tgz
+*.so
+*.so.*
+*.orig
+*.bak
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.png
+container/
+downloads/
+__pycache__/
+*.pyc
+.DS_Store
