@@ -136,6 +136,37 @@ sudo ./scripts/setup_virtual_network.sh --eth0 <宿主机内网IP>
 
 ---
 
+## 六、后续路线规划（Roadmap）：不装 Ubuntu/Debian，Linux 内核开机直进鸿蒙 7 桌面
+
+在当前 ARM64 云服务器验证通过的基础上，下一阶段目标是将整套方案演进为**不依赖 Ubuntu/Debian 等完整 Linux 发行版的独立单系统刷机形态**（**做法 A：极简 Linux 内核引导 + `msh` + 本地 DRM 直显**），使开机体验与资源占用几乎等同于原生刷机，同时保持跨板卡通用性（无需为每块板子从零移植鸿蒙专有内核）。
+
+### 目标启动链路
+
+```text
+UEFI / U-Boot
+  └─▶ 设备原有 4K 页 ARM64 Linux 内核（复用现成网卡 / 存储 / USB / 显示驱动）
+        └─▶ 极简 initramfs（几 MB，无 systemd / 无 Ubuntu / 无多余后台）
+              ├─ 挂载根分区、初始化网络与基础 /dev /sys
+              ├─ 启动 msh -d（极薄用户态系统调用与 Binder/安全接口适配层）
+              ├─ 启动本地显示与输入桥接（DRM/KMS 直刷 /dev/dri/card0 + 透传本机 /dev/input/event*）
+              └─ 拉起鸿蒙 /system/bin/init ──▶ 开机直进 HarmonyOS 7 桌面
+```
+
+### 分阶段实施计划
+
+- [ ] **Phase 1：极简引导镜像（Minimal Rootfs / initramfs）**
+  - 用 BusyBox + 静态编译工具替代完整 Ubuntu/Debian 底座，仅保留挂载分区、加载内核模块、DHCP/Wi-Fi 联网、拉起 `unshare` 与 `msh` 所需的最小依赖（底座额外内存压至 `< 50 MB`）。
+  - 制作可直接写入 SD 卡 / eMMC / SSD 的通用 ARM64 启动分区 + 鸿蒙容器分区布局。
+- [ ] **Phase 2：本地 DRM/KMS 直显 + 物理键鼠/触屏直通**
+  - 在保留 `:6080` 网页远程调试能力的同时，扩展或替换 `padmony-host` 的显示输出后端，将 `mshdisp` 帧缓冲直接送往本机 `/dev/dri/card0`（DRM/KMS PageFlip），去掉网络编码与浏览器开销。
+  - 将宿主机真实 USB 键鼠、笔记本触控板与触摸屏事件直接桥接到 `/dev/input/event0~3`，实现原生低延迟交互。
+- [ ] **Phase 3：物理 GPU Vulkan 硬件加速透传**
+  - 利用 `vulkan.msh.so` 预留的驱动切换机制（`PADMONY_VK_DRIVER`），针对主流 ARM64 平台对接开源或厂商 Vulkan 驱动（如 RK3588 Mali 的 PanVK/闭源驱动、高通 Adreno 的 Turnip、树莓派 5 的 V3DV），替代 Lavapipe CPU 软渲染，大幅降低 CPU 占用并提升高分屏动画流畅度。
+- [ ] **Phase 4：自动化打包脚本与多设备适配**
+  - 提供面向典型 ARM64 真机（RK3588 开发板/迷你主机、树莓派 5 8GB、刷入主线 Linux 的 ARM 平板/手机）的一键镜像组装与开机自检脚本。
+
+---
+
 ## 免责声明
 
 - 本仓库仅提供用于学习研究与兼容排障的开源脚本和文档，**不包含**任何受版权保护的固件镜像、系统文件或专有二进制；
